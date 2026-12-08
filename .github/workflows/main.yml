@@ -2,6 +2,8 @@ name: Sentiment App
 
 on: 
   push: 
+    tags: 
+      - 'v*'
   pull_request:
 
 jobs:
@@ -18,11 +20,63 @@ jobs:
           channel: stable
           cahce: True
 
-      - name: Get Flutter Pub
+      - name: Pub Get
         run: flutter pub get
 
       - name: Running dart formatter
         run: dart format --set-exit-if-changed .
+
+  build: 
+    runs-on: ubuntu-latest
+    needs: Analyzing
+
+    steps: 
+      - name: Setting up engine
+        uses: actions/checkout@v4
+
+      - name: Setting flutter SDK
+        uses: subosito/flutter-action@v2
+        with: 
+          cache: true
+          channel: stable
+
+      - name: Doing Flutter
+        run: flutter clean
+
+      - name: Doing flutter pub get
+        run: flutter pub get
+
+      - name: Building the application
+        run: flutter build apk --split-per-abi
+
+      - name: Uploading the File to artifacts
+        uses: actions/upload-artifact@v4
+        with: 
+          name: Sentiments Releases
+          path: build/app/outputs/flutter-apk
+  
+  release: 
+    runs-on: ubuntu-latest
+    needs: build
+    permissions: 
+      contents: write
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps: 
+      - name: Downloading the uploaded Artifact
+        uses: actions/download-artifact@v4
+        with: 
+          name: Sentiments Releases
+          path: build/app/outputs/flutter-apk
+
+      - name: Setting up the release
+        uses: softprops/action-gh-release@v2
+        with: 
+          files: build/app/outputs/flutter-apk/*.apk
+
+  
+
+  
 
 
   
